@@ -129,6 +129,7 @@ namespace FancyZonesEditor
                 Debug.Assert(AdornerLayer.Children.Count > resizerIndex, "Resizer index out of range");
                 Keyboard.Focus(AdornerLayer.Children[resizerIndex]);
                 _dragY = _dragX = 0;
+                _dragAppliedPixels = 0;
             }
         }
 
@@ -371,6 +372,11 @@ namespace FancyZonesEditor
         private double _dragX;
         private double _dragY;
 
+        // Pixel offset already applied to the preview during the current drag.
+        // It always corresponds to a whole number of grid units, so the preview
+        // shows exactly what Resizer_DragCompleted will commit to the model.
+        private double _dragAppliedPixels;
+
         // Set only for pointer drags; keyboard moves call Resizer_DragDelta directly.
         private bool _resizerPointerDrag;
 
@@ -381,6 +387,7 @@ namespace FancyZonesEditor
         {
             _dragX = 0;
             _dragY = 0;
+            _dragAppliedPixels = 0;
             _resizerPointerDrag = true;
             _resizerBlockedDirection = 0;
         }
@@ -398,54 +405,65 @@ namespace FancyZonesEditor
             Size actualSize = WorkAreaSize();
 
             int delta;
+            double workAreaLength;
 
             if (resizer.Orientation == Orientation.Vertical)
             {
-                delta = Convert.ToInt32(_dragX / actualSize.Width * GridData.Multiplier);
+                workAreaLength = actualSize.Width;
+                delta = Convert.ToInt32(_dragX / workAreaLength * GridData.Multiplier);
             }
             else
             {
-                delta = Convert.ToInt32(_dragY / actualSize.Height * GridData.Multiplier);
+                workAreaLength = actualSize.Height;
+                delta = Convert.ToInt32(_dragY / workAreaLength * GridData.Multiplier);
             }
 
             if (resizerIndex != -1 && _data.CanDrag(resizerIndex, delta))
             {
+                // The layout is stored in 1/Multiplier units of the work area, so move the
+                // preview by whole units only. Otherwise the zones jump to the nearest unit
+                // when the drag is completed and the sizes shown while dragging are not the
+                // sizes that are saved.
+                double targetPixels = workAreaLength * delta / GridData.Multiplier;
+                double change = targetPixels - _dragAppliedPixels;
+                _dragAppliedPixels = targetPixels;
+
                 // Just update the UI, don't tell _data
                 if (resizer.Orientation == Orientation.Vertical)
                 {
                     _data.Resizers[resizerIndex].PositiveSideIndices.ForEach((zoneIndex) =>
                     {
                         var zone = Preview.Children[zoneIndex];
-                        Canvas.SetLeft(zone, Canvas.GetLeft(zone) + e.HorizontalChange);
-                        (zone as GridZone).MinWidth -= e.HorizontalChange;
+                        Canvas.SetLeft(zone, Canvas.GetLeft(zone) + change);
+                        (zone as GridZone).MinWidth -= change;
                     });
 
                     _data.Resizers[resizerIndex].NegativeSideIndices.ForEach((zoneIndex) =>
                     {
                         var zone = Preview.Children[zoneIndex];
-                        Canvas.SetRight(zone, Canvas.GetRight(zone) + e.HorizontalChange);
-                        (zone as GridZone).MinWidth += e.HorizontalChange;
+                        Canvas.SetRight(zone, Canvas.GetRight(zone) + change);
+                        (zone as GridZone).MinWidth += change;
                     });
 
-                    Canvas.SetLeft(resizer, Canvas.GetLeft(resizer) + e.HorizontalChange);
+                    Canvas.SetLeft(resizer, Canvas.GetLeft(resizer) + change);
                 }
                 else
                 {
                     _data.Resizers[resizerIndex].PositiveSideIndices.ForEach((zoneIndex) =>
                     {
                         var zone = Preview.Children[zoneIndex];
-                        Canvas.SetTop(zone, Canvas.GetTop(zone) + e.VerticalChange);
-                        (zone as GridZone).MinHeight -= e.VerticalChange;
+                        Canvas.SetTop(zone, Canvas.GetTop(zone) + change);
+                        (zone as GridZone).MinHeight -= change;
                     });
 
                     _data.Resizers[resizerIndex].NegativeSideIndices.ForEach((zoneIndex) =>
                     {
                         var zone = Preview.Children[zoneIndex];
-                        Canvas.SetBottom(zone, Canvas.GetBottom(zone) + e.VerticalChange);
-                        (zone as GridZone).MinHeight += e.VerticalChange;
+                        Canvas.SetBottom(zone, Canvas.GetBottom(zone) + change);
+                        (zone as GridZone).MinHeight += change;
                     });
 
-                    Canvas.SetTop(resizer, Canvas.GetTop(resizer) + e.VerticalChange);
+                    Canvas.SetTop(resizer, Canvas.GetTop(resizer) + change);
                 }
 
                 foreach (var child in AdornerLayer.Children)
