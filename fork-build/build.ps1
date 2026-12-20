@@ -2,6 +2,10 @@
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot\..").ProviderPath
 
+# Solution-level restore first: native projects on this branch use packages.config.
+& "$root\tools\build\build.ps1" -Platform x64 -Configuration Release -Path $root -RestoreOnly
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 Push-Location "$root\src\modules\fancyzones\editor\FancyZonesEditor"
 try {
     & "$root\tools\build\build.ps1" -Platform x64 -Configuration Release -Path . '/restore' '/p:RestorePackagesConfig=true'
