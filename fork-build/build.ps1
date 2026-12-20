@@ -2,9 +2,19 @@
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot\..").ProviderPath
 
-# Solution-level restore first: native projects on this branch use packages.config.
-& "$root\tools\build\build.ps1" -Platform x64 -Configuration Release -Path $root -RestoreOnly
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# Native dependencies on this branch use packages.config, which a project-level build does not restore.
+# Packages come from the repository's own feed (nuget.config is unchanged).
+. "$root\tools\build\build-common.ps1"
+if (-not (Ensure-VsDevEnvironment)) { exit 1 }
+foreach ($dir in @('logger', 'GPOWrapper', 'interop', 'SettingsAPI', 'Telemetry\EtwTrace', 'Display', 'COMUtils', 'Themes', 'notifications', 'updating')) {
+    $cfg = Join-Path $root "src\common\$dir\packages.config"
+    if (-not (Test-Path $cfg)) { continue }
+    Get-ChildItem (Split-Path $cfg) -Filter *.vcxproj -File | ForEach-Object {
+        Write-Host "[FORK] Restoring packages.config for $($_.Name)"
+        & msbuild $_.FullName /nologo /v:m /t:Restore /p:RestorePackagesConfig=true /p:Platform=x64 /p:Configuration=Release "/p:SolutionDir=$root\"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
+}
 
 Push-Location "$root\src\modules\fancyzones\editor\FancyZonesEditor"
 try {
