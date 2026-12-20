@@ -4,7 +4,7 @@ $root = (Resolve-Path "$PSScriptRoot\..").ProviderPath
 
 Push-Location "$root\src\modules\fancyzones\editor\FancyZonesEditor"
 try {
-    & "$root\tools\build\build.ps1" -Platform x64 -Configuration Release
+    & "$root\tools\build\build.ps1" -Platform x64 -Configuration Release -Path . '/restore' '/p:RestorePackagesConfig=true'
     $code = $LASTEXITCODE
 } finally {
     Pop-Location
