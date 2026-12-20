@@ -1,0 +1,38 @@
+# Personal fork helper, not part of the upstream pull request.
+# All build logic lives in fork-build/build.ps1 so it can change without editing this file.
+name: FancyZones editor build (fork)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'fz-editor-build*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Build
+        shell: pwsh
+        run: ./fork-build/build.ps1
+      - name: Upload editor binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: fancyzones-editor-x64-release
+          path: out
+          if-no-files-found: error
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: artifacts/logs
+          if-no-files-found: ignore
